@@ -1,0 +1,193 @@
+<div class="min-h-screen bg-slate-50 text-slate-900 font-sans" dir="rtl">
+  <header class="bg-indigo-900 text-white p-6 shadow-md">
+    <div class="max-w-6xl mx-auto flex justify-between items-center">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">نظام تقارير Crew 12</h1>
+        <p class="text-indigo-200 text-sm mt-1">إعداد التقرير الأسبوعي بسهولة وسرعة</p>
+      </div>
+      <div class="bg-white text-indigo-900 px-4 py-2 rounded-lg font-bold shadow-sm">
+        Crew 12
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
+    <!-- Form Section -->
+    <div class="lg:col-span-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 lg:sticky lg:top-6">
+        <h2 class="text-lg font-bold mb-4 border-b border-slate-100 pb-3 text-slate-800">
+          {{ editingTaskId() ? 'تعديل المهمة' : 'إضافة مهمة جديدة' }}
+        </h2>
+        <form [formGroup]="taskForm" (ngSubmit)="onSubmit()" class="space-y-4">
+          <div class="flex gap-4 p-1 bg-slate-100 rounded-xl">
+            <label class="flex-1 flex items-center justify-center gap-2 cursor-pointer py-2 rounded-lg transition-all" [class.bg-white]="taskForm.get('type')?.value === 'Regular'" [class.shadow-sm]="taskForm.get('type')?.value === 'Regular'">
+              <input type="radio" formControlName="type" value="Regular" class="hidden">
+              <span class="text-sm font-bold" [class.text-indigo-600]="taskForm.get('type')?.value === 'Regular'">اعتيادي (Regular)</span>
+            </label>
+            <label class="flex-1 flex items-center justify-center gap-2 cursor-pointer py-2 rounded-lg transition-all" [class.bg-white]="taskForm.get('type')?.value === 'Special'" [class.shadow-sm]="taskForm.get('type')?.value === 'Special'">
+              <input type="radio" formControlName="type" value="Special" class="hidden">
+              <span class="text-sm font-bold" [class.text-indigo-600]="taskForm.get('type')?.value === 'Special'">خاص (Special)</span>
+            </label>
+          </div>
+
+          <!-- Multi-task Day Toggle -->
+          <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">Multi-task Day / يوم متعدد المهام</span>
+            <div class="flex bg-slate-200 p-1 rounded-lg">
+              <button type="button" (click)="toggleMultiTaskMode(true)" 
+                [class.bg-indigo-600]="isMultiTaskMode()" [class.text-white]="isMultiTaskMode()"
+                class="px-3 py-1 rounded-md text-[10px] font-bold transition-all">ON</button>
+              <button type="button" (click)="toggleMultiTaskMode(false)" 
+                [class.bg-slate-400]="!isMultiTaskMode()" [class.text-white]="!isMultiTaskMode()"
+                class="px-3 py-1 rounded-md text-[10px] font-bold transition-all">OFF</button>
+            </div>
+          </div>
+
+          <!-- Task Form Fields -->
+          <div>
+            <label for="task-date" class="block text-sm font-medium text-slate-700 mb-1">التاريخ (لحساب Julian Date)</label>
+            <input id="task-date" type="date" formControlName="date" class="w-full border border-slate-300 rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+          </div>
+          
+          <div>
+            <label for="task-number" class="block text-sm font-medium text-slate-700 mb-1">رقم المهمة / Task Number</label>
+            <input id="task-number" type="text" formControlName="taskNumber" placeholder="مثال: WO#292" class="w-full border border-slate-300 rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" dir="ltr">
+          </div>
+
+          <div>
+            <label for="task-desc" class="block text-sm font-medium text-slate-700 mb-1">وصف المهمة / Description</label>
+            <textarea id="task-desc" formControlName="description" rows="3" placeholder="BLOCK 8 GRID 29,30..." class="w-full border border-slate-300 rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" dir="ltr"></textarea>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="task-hours" class="block text-sm font-medium text-slate-700 mb-1">الساعات / Hours</label>
+              <input id="task-hours" type="text" formControlName="hours" placeholder="مثال: 35:00" class="w-full border border-slate-300 rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" dir="ltr">
+              @if (hasMultipleTasksOnSelectedDate()) {
+                <p class="text-[10px] text-amber-600 mt-1 font-medium">سيتم تقسيم الـ 7.5 ساعة تلقائياً بين مهام هذا اليوم.</p>
+              }
+            </div>
+            <div>
+              <label for="task-status" class="block text-sm font-medium text-slate-700 mb-1">الحالة / Status</label>
+              <input id="task-status" type="text" formControlName="status" 
+                (blur)="onStatusBlur()"
+                [readonly]="taskForm.get('type')?.value === 'Special'" 
+                placeholder="مثال: N/A أو 90%" 
+                class="w-full border border-slate-300 rounded-xl p-2.5 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" 
+                [class.bg-slate-50]="taskForm.get('type')?.value === 'Special'" dir="ltr">
+            </div>
+          </div>
+
+          <div class="flex gap-2 mt-2">
+            <button type="submit" [disabled]="!taskForm.valid" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 px-4 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm flex items-center justify-center gap-2">
+              @if (isMultiTaskMode() && !editingTaskId()) {
+                <span class="flex h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span>
+              }
+              {{ editingTaskId() ? 'حفظ التعديلات' : (isMultiTaskMode() ? 'إضافة مهمة أخرى لهذا اليوم' : 'إضافة للتقرير') }}
+            </button>
+            @if (editingTaskId()) {
+              <button type="button" (click)="cancelEdit()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium py-3 px-6 rounded-xl transition-colors shadow-sm">
+                إلغاء
+              </button>
+            }
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Report Preview Section -->
+    <div class="lg:col-span-8 space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 border-b border-slate-100 pb-4 gap-4">
+          <h2 class="text-lg font-bold text-slate-800">معاينة التقرير الأسبوعي</h2>
+          <div class="flex gap-2">
+            <button (click)="copyToClipboard()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-medium transition-colors shadow-sm flex items-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+              </svg>
+              نسخ للوورد
+            </button>
+            <button (click)="clearAll()" class="bg-red-50 hover:bg-red-100 text-red-600 px-4 py-2 rounded-xl text-sm font-medium transition-colors border border-red-100">
+              مسح الكل
+            </button>
+          </div>
+        </div>
+
+        <!-- The Table that will be copied -->
+        <div class="overflow-x-auto bg-white p-2 sm:p-4 rounded-xl border border-slate-100">
+          <div class="min-w-[600px]">
+            <table id="report-table" class="w-full border-collapse text-sm" dir="ltr" style="width: 100%; border-collapse: collapse; border: 1px solid black; font-family: 'Times New Roman', Times, serif;">
+              <tbody>
+                @for (task of taskService.tasks(); track task.id) {
+                  <tr>
+                    <td style="border: 1px solid black; padding: 8px 12px; width: 70%; vertical-align: top;">
+                      <div style="margin-bottom: 4px; font-weight: bold;">JD-{{task.julianDate}}</div>
+                      <div style="white-space: pre-wrap; text-transform: uppercase; line-height: 1.4;">{{task.description}}</div>
+                      @if (task.taskNumber) {
+                        <div style="margin-top: 4px; text-transform: uppercase; font-size: 0.9em; color: #444;">
+                          {{ task.taskNumber.startsWith('WO#') ? task.taskNumber : 'WO#' + task.taskNumber }}
+                        </div>
+                      }
+                    </td>
+                    <td style="border: 1px solid black; padding: 8px 12px; width: 15%; text-align: center; vertical-align: middle; font-weight: bold;">
+                      {{task.hours}}
+                    </td>
+                    <td style="border: 1px solid black; padding: 8px 12px; width: 15%; text-align: center; vertical-align: middle;">
+                      {{task.status || 'N/A'}}
+                    </td>
+                  </tr>
+                }
+                @if (taskService.tasks().length === 0) {
+                  <tr>
+                    <td colspan="3" style="border: 1px solid black; padding: 24px; text-align: center; color: #64748b; font-family: sans-serif;" dir="rtl">
+                      التقرير فارغ. قم بإضافة مهام من النموذج.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+        
+        <!-- Delete buttons (separate from the copyable table) -->
+        @if (taskService.tasks().length > 0) {
+          <div class="mt-8 space-y-3 pb-10" dir="rtl">
+            <div class="flex justify-between items-center mb-3">
+              <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wider">إدارة وتعديل المهام ({{ taskService.tasks().length }}):</h3>
+            </div>
+            @for (task of taskService.tasks(); track task.id) {
+              <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-4 rounded-xl border border-slate-200 hover:border-indigo-200 transition-all shadow-sm gap-3">
+                <div class="flex-1 text-sm">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">JD-{{task.julianDate}}</span>
+                    <span class="text-slate-300">|</span>
+                    <span class="font-bold text-slate-800">{{ task.type === 'Special' ? 'S.TASK' : 'R.TASK' }}</span>
+                  </div>
+                  <div class="text-slate-600 leading-relaxed">{{task.description}}</div>
+                  @if (task.taskNumber) {
+                    <div class="text-[10px] text-slate-400 mt-1 uppercase">{{task.taskNumber}}</div>
+                  }
+                </div>
+                <div class="flex gap-2 self-end sm:self-center">
+                  <button (click)="editTask(task)" class="flex items-center gap-1 text-indigo-600 hover:bg-indigo-50 px-3 py-1.5 rounded-lg transition-colors border border-indigo-100" title="تعديل المهمة">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-5M16.243 3.757a2.121 2.121 0 113 3L11.757 16.743l-4 1 1-4L16.243 3.757z" />
+                    </svg>
+                    <span class="text-xs font-bold">تعديل</span>
+                  </button>
+                  <button (click)="deleteTask(task.id)" class="flex items-center gap-1 text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors border border-red-100" title="حذف المهمة">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    <span class="text-xs font-bold">حذف</span>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+      </div>
+    </div>
+  </main>
+</div>
